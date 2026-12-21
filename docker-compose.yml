@@ -1,0 +1,9 @@
+services:
+  ocr:
+    build: .
+    image: ocr:latest
+    container_name: ocr-container
+    ports:
+      - "3100:3000"
+    env_file:
+      - .env

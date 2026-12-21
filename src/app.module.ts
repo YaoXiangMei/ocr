@@ -14,7 +14,7 @@ import { OcrModule } from './ocr/ocr.module';
     // 加载 .env 环境变量；isGlobal: true 表示其他模块不用再单独 import 就能注入 ConfigService
     // validate: validateEnv 会在启动时检查必需的环境变量有没有填，缺失就直接报错、不启动
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
-    // 业务模块：包含 /ocr/extract 接口
+    // 业务模块：包含 /api/ocr/extract 接口
     OcrModule,
   ],
   // 注册全局异常过滤器。这样任何地方抛出的错误都会被它统一转换成 { status: 0, msg, data } 格式

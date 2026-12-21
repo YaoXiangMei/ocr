@@ -13,7 +13,7 @@ import { OcrService } from './ocr.service';
 import { PdfRenderer } from './pdf/pdf-renderer';
 
 /**
- * OCR 模块：把处理 /ocr/extract 请求相关的类组装在一起。
+ * OCR 模块：把处理 /api/ocr/extract 请求相关的类组装在一起。
  * - controllers：对外提供 HTTP 接口的类
  * - providers：内部服务类，可以被控制器注入使用
  * - imports：这个模块需要用到的其他模块

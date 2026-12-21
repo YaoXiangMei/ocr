@@ -39,7 +39,7 @@
       } from 'https://unpkg.com/element-plus@2.9.3/dist/index.full.mjs';
 
       const TEMPLATE_NAME = 'materialRequisition';
-      const DEFAULT_API_BASE = 'http://localhost:3000';
+      const DEFAULT_API_BASE = 'http://localhost:3100';
 
       // 统一把 null / undefined / 空字符串显示为 "—"
       function displayValue(value) {
@@ -179,7 +179,7 @@
 
           try {
             const base = apiBase.value.trim().replace(/\/+$/, '');
-            const response = await fetch(base + '/ocr/extract', {
+            const response = await fetch(base + '/api/ocr/extract', {
               method: 'POST',
               body: formData,
             });
@@ -243,7 +243,7 @@
 
             <div class="mb-4 flex items-center gap-3">
               <span class="whitespace-nowrap text-sm text-gray-600">接口地址</span>
-              <el-input v-model="apiBase" placeholder="http://localhost:3000" />
+              <el-input v-model="apiBase" placeholder="http://localhost:3100" />
             </div>
 
             <div class="mb-4 rounded-lg bg-white p-4 shadow-sm">

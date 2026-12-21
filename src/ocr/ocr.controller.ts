@@ -20,16 +20,16 @@ import type { ExtractResponseData } from './types';
  * 控制器：负责接收 HTTP 请求，然后把活儿交给 OcrService 处理。
  * 它自己不做复杂逻辑，只是“前台接待”。
  */
-@Controller('ocr') // 这个控制器下所有路由都以 /ocr 开头
+@Controller('ocr') // 控制器路由以 /ocr 开头，加上全局前缀 /api 后是 /api/ocr
 export class OcrController {
   constructor(private readonly ocrService: OcrService) {}
 
   /**
-   * 接口：POST /ocr/extract
+   * 接口：POST /api/ocr/extract
    * - 接收 multipart 表单（文件 + 字段）
    * - 返回统一格式的成功响应；出错时由全局过滤器接管
    */
-  @Post('extract') // 所以完整路径是 POST /ocr/extract
+  @Post('extract') // 所以完整路径是 POST /api/ocr/extract
   @HttpCode(HttpStatus.OK) // 成功时 HTTP 状态码也固定为 200
   @UseInterceptors(FileInterceptor('file')) // 用 Multer 解析名为 "file" 的上传字段，存到内存
   async extract(
