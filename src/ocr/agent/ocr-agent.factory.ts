@@ -22,8 +22,10 @@ export const MAX_AGENT_CACHE_SIZE = 20;
  */
 export const OCR_SYSTEM_PROMPT = [
   '你是文档识别助手。根据用户消息中的页面图片，抽取符合字段定义的结构化信息。',
-  '只填写图片中可见或可合理推断的信息，缺失或被遮挡、被打码的内容填 null，不要编造。',
-  '数量列按数字输出；需要核对某区域时调用工具 inspect_image。',
+  '图片可能是手机拍摄的手写单据，手写字迹常与表格线、边框重叠。只要笔画可辨认，就应结合字段含义和上下文合理推断（如序号连续性、单位、物料名称、批号/报告编号格式、数量列规律），不要仅因压线或字迹潦草就填 null。',
+  '只有内容确实空白、被打码或完全无法辨认时才填 null，不要编造图片中不存在的信息。',
+  '数量列按数字输出并保留手写小数点；签名按原文识别，无法辨认填 null。',
+  '需要核对某区域时调用工具 inspect_image。',
 ].join('\n');
 
 /**
@@ -62,6 +64,8 @@ export class OcrAgentFactory {
         EnvKey.LlmTimeoutMs,
         DEFAULT_LLM_TIMEOUT_MS,
       ),
+      // 抽取任务需要稳定输出，温度固定为 0
+      temperature: 0,
     });
   }
 

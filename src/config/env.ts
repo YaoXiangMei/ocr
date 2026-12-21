@@ -36,7 +36,7 @@ export const DEFAULT_PORT = 3000;
 export const DEFAULT_LLM_TIMEOUT_MS = 60000; // 大模型调用超时时间：60 秒
 export const DEFAULT_MAX_FILE_SIZE_MB = 10; // 上传文件最大 10MB
 export const DEFAULT_MAX_PDF_PAGES = 5; // PDF 最多处理 5 页
-export const DEFAULT_OCR_PDF_SCALE = 2; // PDF 渲染成图片的放大倍数
+export const DEFAULT_OCR_PDF_SCALE = 3; // PDF 渲染成图片的放大倍数（3 倍让手写小字更清晰）
 export const DEFAULT_OCR_PAGE_CONCURRENCY = 1; // 多页 PDF 同时处理几页（1 表示逐页串行）
 
 /**
