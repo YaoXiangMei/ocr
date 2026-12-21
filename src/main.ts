@@ -11,6 +11,9 @@ async function bootstrap() {
   // 用根模块 AppModule 创建整个应用（AppModule 里又挂载了配置模块、OCR 模块和全局异常过滤器）
   const app = await NestFactory.create(AppModule);
 
+  // 允许跨源访问：前端页面可能以 file:// 或其它端口打开，需要浏览器放行对 /ocr/extract 的请求
+  app.enableCors();
+
   // 从应用中取出配置服务（ConfigService），后面用它读取环境变量
   const config = app.get(ConfigService);
 

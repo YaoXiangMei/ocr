@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>文档解析</title>
+
+    <!-- Element Plus 样式 -->
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/element-plus@2.9.3/dist/index.css"
+    />
+    <!-- Tailwind CSS Play CDN -->
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+
+    <!-- 让浏览器知道 "vue" 应该从哪里加载（Element Plus 内部会 import 'vue'） -->
+    <script type="importmap">
+      {
+        "imports": {
+          "vue": "https://unpkg.com/vue@3.5.13/dist/vue.esm-browser.prod.js"
+        }
+      }
+    </script>
+
+    <style>
+      body {
+        margin: 0;
+        background: #f5f7fa;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <script type="module">
+      import { createApp, ref } from 'vue';
+      import ElementPlus, {
+        ElMessage,
+      } from 'https://unpkg.com/element-plus@2.9.3/dist/index.full.mjs';
+
+      const TEMPLATE_NAME = 'materialRequisition';
+      const DEFAULT_API_BASE = 'http://localhost:3000';
+
+      // 统一把 null / undefined / 空字符串显示为 "—"
+      function displayValue(value) {
+        return value === null || value === undefined || value === '' ? '—' : value;
+      }
+
+      // 把单个页面的结果规整成可渲染对象：缺少字段时给默认值
+      function normalizeResult(raw) {
+        const source = raw && typeof raw === 'object' ? raw : {};
+        return {
+          department: source.department ?? null,
+          code: source.code ?? null,
+          productNameSpec: source.productNameSpec ?? null,
+          productBatchNo: source.productBatchNo ?? null,
+          items: Array.isArray(source.items) ? source.items : [],
+          remarks: source.remarks ?? null,
+          preparedBy: source.preparedBy ?? null,
+          approvedBy: source.approvedBy ?? null,
+          warehouseKeeper: source.warehouseKeeper ?? null,
+          reviewer: source.reviewer ?? null,
+          receiver: source.receiver ?? null,
+        };
+      }
+
+      // 明细表列定义（与领料单结果字段对应）
+      const ITEM_COLUMNS = [
+        { prop: 'seq', label: '序号', minWidth: 70 },
+        { prop: 'code', label: '代码', minWidth: 90 },
+        { prop: 'materialName', label: '物料名称', minWidth: 140 },
+        { prop: 'spec', label: '规格', minWidth: 100 },
+        { prop: 'unit', label: '单位', minWidth: 70 },
+        { prop: 'requestedQuantity', label: '请领数量', minWidth: 90 },
+        { prop: 'actualQuantity', label: '实发数量', minWidth: 90 },
+        { prop: 'batchOrIncomingNo', label: '批号/进厂编号', minWidth: 130 },
+        { prop: 'reportNo', label: '报告编号', minWidth: 110 },
+      ];
+
+      // 单页/多页共用的一份页面结构
+      const ResultPage = {
+        props: {
+          page: { type: Object, required: true },
+        },
+        setup() {
+          return { displayValue, columns: ITEM_COLUMNS };
+        },
+        template: `
+          <div>
+            <div class="mb-2 text-sm font-medium text-gray-700">顶部信息</div>
+            <el-descriptions :column="2" border class="mb-4">
+              <el-descriptions-item label="领料部门">{{ displayValue(page.department) }}</el-descriptions-item>
+              <el-descriptions-item label="代码">{{ displayValue(page.code) }}</el-descriptions-item>
+              <el-descriptions-item label="产品品名规格">{{ displayValue(page.productNameSpec) }}</el-descriptions-item>
+              <el-descriptions-item label="产品批号">{{ displayValue(page.productBatchNo) }}</el-descriptions-item>
+            </el-descriptions>
+
+            <div class="mb-2 text-sm font-medium text-gray-700">明细</div>
+            <el-table :data="page.items" border stripe class="mb-4" empty-text="暂无明细">
+              <el-table-column
+                v-for="column in columns"
+                :key="column.prop"
+                :prop="column.prop"
+                :label="column.label"
+                :min-width="column.minWidth"
+              >
+                <template #default="{ row }">{{ displayValue(row[column.prop]) }}</template>
+              </el-table-column>
+            </el-table>
+
+            <div class="mb-2 text-sm font-medium text-gray-700">底部信息</div>
+            <el-descriptions :column="2" border>
+              <el-descriptions-item label="备注">{{ displayValue(page.remarks) }}</el-descriptions-item>
+              <el-descriptions-item label="制单">{{ displayValue(page.preparedBy) }}</el-descriptions-item>
+              <el-descriptions-item label="审批">{{ displayValue(page.approvedBy) }}</el-descriptions-item>
+              <el-descriptions-item label="仓管员">{{ displayValue(page.warehouseKeeper) }}</el-descriptions-item>
+              <el-descriptions-item label="复核人">{{ displayValue(page.reviewer) }}</el-descriptions-item>
+              <el-descriptions-item label="领料人">{{ displayValue(page.receiver) }}</el-descriptions-item>
+            </el-descriptions>
+          </div>
+        `,
+      };
+
+      function createAppInstance() {
+        const apiBase = ref(DEFAULT_API_BASE);
+        const fileInput = ref(null); // 隐藏的原生文件输入框
+        const selectedFile = ref(null); // 选中的 File 对象
+        const selectedFileName = ref('');
+        const loading = ref(false); // 是否正在请求
+        const resultData = ref(null); // 成功时的 data（单页对象或多页 { data: [...] }）
+        const errorMessage = ref('');
+        const errorCode = ref('');
+        const activeDataTab = ref('1'); // 多页结果当前页签（从 1 开始）
+
+        // 清空上一次的结果与错误
+        function resetOutput() {
+          resultData.value = null;
+          errorMessage.value = '';
+          errorCode.value = '';
+          activeDataTab.value = '1';
+        }
+
+        function triggerFileSelect() {
+          if (fileInput.value) {
+            fileInput.value.click();
+          }
+        }
+
+        function handleFileChange(event) {
+          const target = event.target;
+          const file = target.files && target.files[0] ? target.files[0] : null;
+          selectedFile.value = file;
+          selectedFileName.value = file ? file.name : '';
+          // 清空 input 的值，保证连续选择同一个文件也能再次触发 change
+          target.value = '';
+          resetOutput();
+        }
+
+        function clearFile() {
+          selectedFile.value = null;
+          selectedFileName.value = '';
+          if (fileInput.value) {
+            fileInput.value.value = '';
+          }
+          resetOutput();
+        }
+
+        async function submit() {
+          if (!selectedFile.value) {
+            ElMessage.warning('请先选择文件');
+            return;
+          }
+          loading.value = true;
+          resetOutput();
+
+          const formData = new FormData();
+          formData.append('file', selectedFile.value);
+          formData.append('template', TEMPLATE_NAME);
+
+          try {
+            const base = apiBase.value.trim().replace(/\/+$/, '');
+            const response = await fetch(base + '/ocr/extract', {
+              method: 'POST',
+              body: formData,
+            });
+            const body = await response.json();
+            if (body && body.status === 1) {
+              resultData.value = body.data;
+            } else {
+              errorMessage.value = (body && body.msg) || '解析失败';
+              errorCode.value = body && body.data && body.data.code ? body.data.code : '';
+            }
+          } catch (error) {
+            errorMessage.value = '请求失败，无法连接服务';
+            errorCode.value = '';
+          } finally {
+            loading.value = false;
+          }
+        }
+
+        // 判断是否为多页结果（多页 PDF 的 data 形如 { data: [...] }）
+        function isPagedResult() {
+          return !!resultData.value && Array.isArray(resultData.value.data);
+        }
+
+        // 当前要渲染的页面列表：单页只有 1 项，多页按顺序展开
+        function resultPages() {
+          if (!resultData.value) {
+            return [];
+          }
+          if (isPagedResult()) {
+            return resultData.value.data.map((item) => normalizeResult(item));
+          }
+          return [normalizeResult(resultData.value)];
+        }
+
+        return {
+          apiBase,
+          fileInput,
+          selectedFile,
+          selectedFileName,
+          loading,
+          resultData,
+          errorMessage,
+          errorCode,
+          activeDataTab,
+          triggerFileSelect,
+          handleFileChange,
+          clearFile,
+          submit,
+          isPagedResult,
+          resultPages,
+        };
+      }
+
+      const app = createApp({
+        setup() {
+          return createAppInstance();
+        },
+        template: `
+          <div class="mx-auto max-w-5xl px-4 py-8">
+            <h1 class="mb-6 text-2xl font-semibold text-gray-800">文档解析</h1>
+
+            <div class="mb-4 flex items-center gap-3">
+              <span class="whitespace-nowrap text-sm text-gray-600">接口地址</span>
+              <el-input v-model="apiBase" placeholder="http://localhost:3000" />
+            </div>
+
+            <div class="mb-4 rounded-lg bg-white p-4 shadow-sm">
+              <div class="mb-3 text-sm text-gray-600">
+                支持图片（png/jpg/jpeg/webp）或 PDF，使用内置模板“领料单”。
+              </div>
+              <input
+                ref="fileInput"
+                type="file"
+                accept=".png,.jpg,.jpeg,.webp,.pdf"
+                style="display: none"
+                @change="handleFileChange"
+              />
+              <el-button type="primary" plain @click="triggerFileSelect">选择文件</el-button>
+              <div v-if="selectedFileName" class="mt-3 flex items-center gap-3 text-sm">
+                <span class="text-gray-700">{{ selectedFileName }}</span>
+                <el-button link type="danger" @click="clearFile">清空</el-button>
+              </div>
+            </div>
+
+            <div class="mb-4">
+              <el-button type="primary" :loading="loading" :disabled="loading" @click="submit">
+                开始解析
+              </el-button>
+            </div>
+
+            <!-- 失败提示：只展示 msg 与 data.code，不展示 details -->
+            <div v-if="errorMessage" class="mb-4">
+              <el-alert type="error" :closable="false" show-icon :title="errorMessage">
+                <template #default>
+                  <span v-if="errorCode" class="text-xs text-gray-500">错误码：{{ errorCode }}</span>
+                </template>
+              </el-alert>
+            </div>
+
+            <!-- 成功结果 -->
+            <div v-if="resultData" class="rounded-lg bg-white p-4 shadow-sm">
+              <!-- 多页 PDF：按页 Tab 展示 -->
+              <el-tabs v-if="isPagedResult()" v-model="activeDataTab">
+                <el-tab-pane
+                  v-for="(page, index) in resultPages()"
+                  :key="index"
+                  :label="'第 ' + (index + 1) + ' 页'"
+                  :name="String(index + 1)"
+                >
+                  <result-page :page="page" />
+                </el-tab-pane>
+              </el-tabs>
+
+              <!-- 单页：直接展开一份结构 -->
+              <result-page v-else :page="resultPages()[0]" />
+            </div>
+          </div>
+        `,
+      });
+      app.component('result-page', ResultPage);
+      app.use(ElementPlus);
+      app.mount('#app');
+    </script>
+  </body>
+</html>
