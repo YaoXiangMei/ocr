@@ -60,6 +60,7 @@ npm run start:prod
 
 ```bash
 docker build -t ocr .
+# --rm适合测试，退出会删除容器
 docker run --rm -p 3100:3000 --env-file .env ocr
 ```
 
@@ -83,7 +84,7 @@ docker run --rm -p 3101:3000 --env-file .env ocr
 
 ## Nginx 反向代理
 
-生产环境通过 Nginx 对外提供服务，域名 `api.orc.meixiaoxiang.top`，配置文件在 `nginx/api.orc.meixiaoxiang.top.conf`。
+生产环境通过 Nginx 对外提供服务，域名 `api.ocr.meixiaoxiang.top`，配置文件在 `nginx/api.ocr.meixiaoxiang.top.conf`。
 
 配置思路：
 
@@ -92,7 +93,7 @@ docker run --rm -p 3101:3000 --env-file .env ocr
 - 读取超时设为 `360s`（模型识别较慢），`client_max_body_size` 设为 `20m`（应用单文件上限 10MB，留 multipart 余量）；
 - CORS 已由后端 `app.enableCors()` 处理，Nginx 不重复添加跨域响应头。
 
-部署到服务器时，把该文件放到 Nginx 配置目录（如 `/etc/nginx/conf.d/api.orc.meixiaoxiang.top.conf`），确认 `docker compose up --build -d` 已启动容器后执行：
+部署到服务器时，把该文件放到 Nginx 配置目录（如 `/etc/nginx/conf.d/api.ocr.meixiaoxiang.top.conf`），确认 `docker compose up --build -d` 已启动容器后执行：
 
 ```bash
 nginx -t && nginx -s reload
@@ -100,10 +101,35 @@ nginx -t && nginx -s reload
 
 若 Nginx 与容器不在同一台机器，把配置中的 `127.0.0.1` 换成容器所在主机地址，并确保该主机防火墙放行 3100 端口。域名解析（A 记录）需指向服务器公网 IP。
 
+## HTML 页面部署
+
+`web/upload.html` 不随后端镜像部署，由服务器 Nginx 直接托管静态文件，配置文件为 `nginx/ocr.meixiaoxiang.top.conf`，域名 `ocr.meixiaoxiang.top`。
+
+1. 在服务器上创建目录 `/mnt/website/front-end/test/ocr/web`，将 `web/upload.html` 上传到该目录。
+2. 将 `nginx/ocr.meixiaoxiang.top.conf` 放入 OpenResty/Nginx 配置 include 目录（如 `conf.d/`）。
+3. 校验并热加载配置：
+
+```bash
+openresty -t && openresty -s reload
+```
+
+（Nginx 则用 `nginx -t && nginx -s reload`。）
+
+4. 浏览器访问 `http://ocr.meixiaoxiang.top/` 直接打开上传页面；页面默认接口地址为 `http://api.ocr.meixiaoxiang.top`。
+5. 域名 `ocr.meixiaoxiang.top` 与 `api.ocr.meixiaoxiang.top` 的 DNS A 记录均需指向服务器公网 IP。
+
 ## 验证
 
 1. 启动日志出现 `Nest application successfully started`。
-2. 调用接口（`template` 与 `schema` 二选一；省略 `template` 时需传 `schema`，否则返回 `INVALID_SCHEMA`；下面的 `test.png` 换成实际 PNG/JPEG/WebP/PDF 文件路径）：
+2. 健康检查：
+
+```bash
+curl -i http://localhost:3100/api/health
+```
+
+返回 HTTP 200 与 `{ "status": 1, "msg": "success", "data": { "status": "ok", "uptime": <秒数> } }`。
+
+3. 调用接口（`template` 与 `schema` 二选一；省略 `template` 时需传 `schema`，否则返回 `INVALID_SCHEMA`；下面的 `test.png` 换成实际 PNG/JPEG/WebP/PDF 文件路径）：
 
 ```bash
 curl -X POST http://localhost:3100/api/ocr/extract \
@@ -113,7 +139,7 @@ curl -X POST http://localhost:3100/api/ocr/extract \
 
 返回 HTTP 200 且响应体为 `{ status, msg, data }` 结构即接口连通（文件类型不支持等业务错误同样返回该结构）。
 
-3. 浏览器直接打开 `web/upload.html`，接口地址填 `http://localhost:3100`，选择测试文件提交，页面能收到响应（页面请求路径为 `/api/ocr/extract`）。
+4. 浏览器直接打开 `web/upload.html`，接口地址填 `http://localhost:3100`，选择测试文件提交，页面能收到响应（页面请求路径为 `/api/ocr/extract`）。
 
 ## 常见问题
 
